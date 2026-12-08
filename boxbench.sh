@@ -12,18 +12,17 @@
 #             performance via fio. The script is designed to not require any dependencies
 #             - either compiled or installed - nor admin privileges to run.
 
-YABS_VERSION="v2026-10-31"
+BOXBENCH_VERSION="1.0"
 
-echo -e '# ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## #'
-echo -e '#              Yet-Another-Bench-Script              #'
-echo -e '#                     '$YABS_VERSION'                    #'
-echo -e '# https://github.com/masonr/yet-another-bench-script #'
-echo -e '# ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## #'
-
-echo -e
-date
+if [ -t 1 ] && [ -z "$NO_COLOR" ]; then C_H=$'\033[1;38;5;166m'; C_D=$'\033[2m'; C_R=$'\033[0m'; else C_H=""; C_D=""; C_R=""; fi
+hd() { echo; echo -e "${C_H}# $1${C_R}"; }
+row() { printf "  ${C_D}%-9s${C_R} %s\n" "$1" "$2"; }
+disk_row() { local k=$1; printf "  %-6s %12s %12s %10s %10s
+" "${BLOCK_SIZES[k]}" "${DISK_RESULTS[k*6+1]}" "${DISK_RESULTS[k*6+2]}" "${DISK_RESULTS[k*6+4]}" "${DISK_RESULTS[k*6+5]}"; }
+echo -e "${C_H}boxbench${C_R} $BOXBENCH_VERSION  ${C_D}boxbench.co${C_R}"
+echo -e "${C_D}$(date '+%Y-%m-%d %H:%M %Z')${C_R}"
 TIME_START=$(date '+%Y%m%d-%H%M%S')
-YABS_START_TIME=$(date +%s)
+BOXBENCH_START_TIME=$(date +%s)
 
 # override locale to eliminate parsing errors (i.e. using commas as delimiters rather than periods)
 if locale -a 2>/dev/null | grep ^C$ > /dev/null; then
@@ -57,7 +56,7 @@ elif [[ $ARCH = *riscv64* ]]; then
 	echo -e "\nRISC-V compatibility is considered *experimental*"
 else
 	# host is running a non-supported kernel
-	echo -e "Architecture not supported by YABS."
+	echo -e "Architecture not supported by boxbench."
 	exit 1
 fi
 
@@ -141,11 +140,11 @@ fi
 # print help and exit script, if help flag was passed
 if [ -n "$PRINT_HELP" ]; then
 	echo -e
-	echo -e "Usage: ./yabs.sh [-flags]"
-	echo -e "       curl -sL yabs.sh | bash"
-	echo -e "       curl -sL yabs.sh | bash -s -- -flags"
-	echo -e "       wget -qO- yabs.sh | bash"
-	echo -e "       wget -qO- yabs.sh | bash -s -- -flags"
+	echo -e "Usage: ./boxbench.sh [-flags]"
+	echo -e "       curl -sL boxbench.co/run | bash"
+	echo -e "       curl -sL boxbench.co/run | bash -s -- -flags"
+	echo -e "       wget -qO- boxbench.co/run | bash"
+	echo -e "       wget -qO- boxbench.co/run | bash -s -- -flags"
 	echo -e
 	echo -e "Flags:"
 	echo -e "       -b : prefer pre-compiled binaries from repo over local packages"
@@ -163,9 +162,9 @@ if [ -n "$PRINT_HELP" ]; then
 	echo -e "       -7 : use geekbench 7 instead of geekbench 6"
 	echo -e "       -9 : use both geekbench 4 AND geekbench 5 instead of geekbench 6"
 	echo -e "       -6 : use geekbench 6 in addition to 4, 5, and/or 7 (only needed if -4, -5, -7, or -9 are set; -6 must come last)"
-	echo -e "       -j : print jsonified YABS results at conclusion of test"
-	echo -e "       -w <filename> : write jsonified YABS results to disk using file name provided"
-	echo -e "       -s <url> : send jsonified YABS results to URL"
+	echo -e "       -j : print jsonified boxbench results at conclusion of test"
+	echo -e "       -w <filename> : write jsonified boxbench results to disk using file name provided"
+	echo -e "       -s <url> : send jsonified boxbench results to URL"
 	echo -e "       --no-share : do not publish the result page on report.boxbench.co"
 	echo -e "       -p <servers> : specify custom iperf servers (format: host:port_range:name:location:network_modes)"
 	echo -e "                      multiple servers separated by commas"
@@ -206,7 +205,7 @@ if [ -n "$PRINT_HELP" ]; then
 	[[ -z $JSON ]] && echo -e "       none"
 	[[ $JSON = *j* ]] && echo -e "       printing json to screen after test"
 	[[ $JSON = *w* ]] && echo -e "       writing json to file ($JSON_FILE) after test"
-	[[ $JSON = *s* ]] && echo -e "       sharing json YABS results to $JSON_SEND"
+	[[ $JSON = *s* ]] && echo -e "       sharing json boxbench results to $JSON_SEND"
 	echo -e
 	echo -e "Exiting..."
 
@@ -267,11 +266,9 @@ function format_size {
 }
 
 # gather basic system information (inc. CPU, AES-NI/virt status, RAM + swap + disk size)
-echo -e
-echo -e "Basic System Information:"
-echo -e "---------------------------------"
+hd "system"
 UPTIME=$(uptime | awk -F'( |,|:)+' '{d=h=m=0; if ($7=="min") m=$6; else {if ($7~/^day/) {d=$6; if ($9~/^min/) m=$8; else {h=$8;m=$9}} else {h=$6;m=$7}}} {print d+0,"days,",h+0,"hours,",m+0,"minutes"}')
-echo -e "Uptime     : $UPTIME"
+row "uptime" "$UPTIME"
 # check for local lscpu installs
 if command -v lscpu >/dev/null 2>&1; then
   LOCAL_LSCPU=true
@@ -291,7 +288,7 @@ elif [[ $ARCH = *aarch64* || $ARCH = *arm* ]] && [[ -n $LOCAL_LSCPU ]]; then
 else
 	CPU_PROC=$(awk -F: '/model name/ {name=$2} END {print name}' /proc/cpuinfo | sed 's/^[ \t]*//;s/[ \t]*$//')
 fi
-echo -e "Processor  : $CPU_PROC"
+row "cpu" "$CPU_PROC"
 if [[ $ARCH = *riscv64* ]]; then
 	# RISC-V /proc/cpuinfo lacks "cpu MHz"; try lscpu then cpufreq sysfs
 	CPU_CORES=$(grep -c '^processor' /proc/cpuinfo)
@@ -308,29 +305,29 @@ else
 	CPU_CORES=$(awk -F: '/model name/ {core++} END {print core}' /proc/cpuinfo)
 	CPU_FREQ=$(awk -F: ' /cpu MHz/ {freq=$2} END {print freq " MHz"}' /proc/cpuinfo | sed 's/^[ \t]*//;s/[ \t]*$//')
 fi
-echo -e "CPU cores  : $CPU_CORES @ $CPU_FREQ"
+row "cores" "$CPU_CORES @ $CPU_FREQ"
 if [[ $ARCH = *riscv64* ]]; then
 	# RISC-V advertises capabilities in the ISA string: Zkn/Zknd/Zkne = scalar AES crypto extensions
 	CPU_AES=$(echo "$CPU_ISA" | grep -o -E '_zkn[de]?(_|$)')
 else
 	CPU_AES=$(grep aes /proc/cpuinfo)
 fi
-[[ -z "$CPU_AES" ]] && CPU_AES="\xE2\x9D\x8C Disabled" || CPU_AES="\xE2\x9C\x94 Enabled"
-echo -e "AES-NI     : $CPU_AES"
+[[ -z "$CPU_AES" ]] && CPU_AES="no" || CPU_AES="yes"
+row "aes-ni" "$CPU_AES"
 if [[ $ARCH = *riscv64* ]]; then
 	# RISC-V: "h" in the base ISA letters = hypervisor extension
 	CPU_VIRT=$(echo "${CPU_ISA%%_*}" | grep 'h')
 else
 	CPU_VIRT=$(grep 'vmx\|svm' /proc/cpuinfo)
 fi
-[[ -z "$CPU_VIRT" ]] && CPU_VIRT="\xE2\x9D\x8C Disabled" || CPU_VIRT="\xE2\x9C\x94 Enabled"
-echo -e "VM-x/AMD-V : $CPU_VIRT"
+[[ -z "$CPU_VIRT" ]] && CPU_VIRT="no" || CPU_VIRT="yes"
+row "vm-x" "$CPU_VIRT"
 TOTAL_RAM_RAW=$(free | awk 'NR==2 {print $2}')
 TOTAL_RAM=$(format_size "$TOTAL_RAM_RAW")
-echo -e "RAM        : $TOTAL_RAM"
+row "ram" "$TOTAL_RAM"
 TOTAL_SWAP_RAW=$(free | grep Swap | awk '{ print $2 }')
 TOTAL_SWAP=$(format_size "$TOTAL_SWAP_RAW")
-echo -e "Swap       : $TOTAL_SWAP"
+row "swap" "$TOTAL_SWAP"
 # total disk size is calculated by adding all mounted filesystems of the types listed below, counting each
 # source device only once so filesystems mounted multiple times (e.g. btrfs subvolumes, bind mounts) are
 # not double counted; only filtered mounts are stat'd so network mounts (nfs/cifs) are never touched
@@ -344,17 +341,17 @@ done 2>/dev/null < /proc/mounts | awk 'NF == 3 && !seen[$1]++ { total += $2 * $3
 # fall back to the df-based calculation if the above produced nothing (e.g. stat or /proc/mounts unavailable)
 [[ -z $TOTAL_DISK_RAW ]] && TOTAL_DISK_RAW=$(df -t simfs -t ext2 -t ext3 -t ext4 -t btrfs -t xfs -t vfat -t exfat -t ntfs -t swap --total 2>/dev/null | grep total | awk '{ print $2 }')
 TOTAL_DISK=$(format_size "$TOTAL_DISK_RAW")
-echo -e "Disk       : $TOTAL_DISK"
+row "disk" "$TOTAL_DISK"
 DISTRO=$(grep 'PRETTY_NAME' /etc/os-release | cut -d '"' -f 2 )
-echo -e "Distro     : $DISTRO"
+row "distro" "$DISTRO"
 KERNEL=$(uname -r)
-echo -e "Kernel     : $KERNEL"
+row "kernel" "$KERNEL"
 VIRT=$(systemd-detect-virt 2>/dev/null)
 VIRT=${VIRT^^} || VIRT="UNKNOWN"
-echo -e "VM Type    : $VIRT"
-[[ -z "$IPV4_CHECK" ]] && ONLINE="\xE2\x9D\x8C Offline / " || ONLINE="\xE2\x9C\x94 Online / "
-[[ -z "$IPV6_CHECK" ]] && ONLINE+="\xE2\x9D\x8C Offline" || ONLINE+="\xE2\x9C\x94 Online"
-echo -e "IPv4/IPv6  : $ONLINE"
+row "virt" "$VIRT"
+[[ -z "$IPV4_CHECK" ]] && ONLINE="offline / " || ONLINE="online / "
+[[ -z "$IPV6_CHECK" ]] && ONLINE+="offline" || ONLINE+="online"
+row "ipv4/ipv6" "$ONLINE"
 
 # Function to get information from IP Address using ip-api.com free API
 function ip_info() {
@@ -383,28 +380,26 @@ function ip_info() {
 	org=$(echo "$response" | sed -e 's/[{}]/''/g' | awk -v RS=',"' -F: '/^org/ {print $2}' | sed 's/^"\(.*\)"$/\1/')
 	as=$(echo "$response" | sed -e 's/[{}]/''/g' | awk -v RS=',"' -F: '/^as/ {print $2}' | sed 's/^"\(.*\)"$/\1/')
 
-	echo
-	echo "$net_type Network Information:"
-	echo "---------------------------------"
+	hd "network ${net_type,,}"
 
 	if [[ -n "$isp" ]]; then
-		echo "ISP        : $isp"
+		row "isp" "$isp"
 	else
-		echo "ISP        : Unknown"
+		row "isp" "Unknown"
 	fi
 	if [[ -n "$as" ]]; then
-		echo "ASN        : $as"
+		row "asn" "$as"
 	else
-		echo "ASN        : Unknown"
+		row "asn" "Unknown"
 	fi
 	if [[ -n "$org" ]]; then
-		echo "Host       : $org"
+		row "host" "$org"
 	fi
 	if [[ -n "$city" && -n "$region" ]]; then
-		echo "Location   : $city, $region ($region_code)"
+		row "location" "$city, $region ($region_code)"
 	fi
 	if [[ -n "$country" ]]; then
-		echo "Country    : $country"
+		row "country" "$country"
 	fi
 
 	[[ -n $JSON ]] && JSON_RESULT+=',"ip_info":{"protocol":"'$net_type'","isp":"'$isp'","asn":"'$as'","org":"'$org'","city":"'$city'","region":"'$region'","region_code":"'$region_code'","country":"'$country'"}'
@@ -416,7 +411,7 @@ if [[ -n $JSON ]]; then
 	IPV6=$([ -n "$IPV6_CHECK" ] && echo "true" || echo "false")
 	AES=$([[ "$CPU_AES" = *Enabled* ]] && echo "true" || echo "false")
 	CPU_VIRT_BOOL=$([[ "$CPU_VIRT" = *Enabled* ]] && echo "true" || echo "false")
-	JSON_RESULT='{"version":"'$YABS_VERSION'","time":"'$TIME_START'","os":{"arch":"'$ARCH'","distro":"'$DISTRO'","kernel":"'$KERNEL'",'
+	JSON_RESULT='{"version":"'$BOXBENCH_VERSION'","time":"'$TIME_START'","os":{"arch":"'$ARCH'","distro":"'$DISTRO'","kernel":"'$KERNEL'",'
 	JSON_RESULT+='"uptime":'$UPTIME_S',"vm":"'$VIRT'"},"net":{"ipv4":'$IPV4',"ipv6":'$IPV6'},"cpu":{"model":"'$CPU_PROC'","cores":'$CPU_CORES','
 	JSON_RESULT+='"freq":"'$CPU_FREQ'","aes":'$AES',"virt":'$CPU_VIRT_BOOL'},"mem":{"ram":'$TOTAL_RAM_RAW',"ram_units":"KiB","swap":'$TOTAL_SWAP_RAW',"swap_units":"KiB","disk":'$TOTAL_DISK_RAW',"disk_units":"KB"}'
 fi
@@ -425,9 +420,9 @@ if [ -z $SKIP_NET ]; then
 	ip_info
 fi
 
-# create a directory in the same location that the script is being run to temporarily store YABS-related files
+# create a directory in the same location that the script is being run to temporarily store boxbench-related files
 DATE=$(date -Iseconds | sed -e "s/:/_/g")
-YABS_PATH=./$DATE
+BOXBENCH_PATH=./$DATE
 touch "$DATE.test" 2> /dev/null
 # test if the user has write permissions in the current directory and exit if not
 if [ ! -f "$DATE.test" ]; then
@@ -436,17 +431,17 @@ if [ ! -f "$DATE.test" ]; then
 	exit 1
 fi
 rm "$DATE.test"
-mkdir -p "$YABS_PATH"
+mkdir -p "$BOXBENCH_PATH"
 
 # trap CTRL+C signals to exit script cleanly
 trap catch_abort INT
 
 # catch_abort
 # Purpose: This method will catch CTRL+C signals in order to exit the script cleanly and remove
-#          yabs-related files.
+#          boxbench-related files.
 function catch_abort() {
-	echo -e "\n** Aborting YABS. Cleaning up files...\n"
-	rm -rf "$YABS_PATH"
+	echo -e "\n** Aborting boxbench. Cleaning up files...\n"
+	rm -rf "$BOXBENCH_PATH"
 	unset LC_ALL
 	exit 0
 }
@@ -534,7 +529,7 @@ function disk_test {
 	fi
 
 	# run a quick test to generate the fio test file to be used by the actual tests
-	echo -en "Generating fio test file..."
+	echo -en "  ${C_D}preparing disk test file...${C_R}"
 	$FIO_CMD --name=setup --ioengine=libaio --rw=read --bs=64k --iodepth=64 --numjobs=2 --size=$FIO_SIZE --runtime=1 --gtod_reduce=1 --filename="$DISK_PATH/test.fio" --direct=1 --minimal &> /dev/null
 	echo -en "\r\033[0K"
 
@@ -543,7 +538,7 @@ function disk_test {
 
 	for BS in "${BLOCK_SIZES[@]}"; do
 		# run rand read/write mixed fio test with block size = $BS
-		echo -en "Running fio random mixed R+W disk test with $BS block size..."
+		echo -en "  ${C_D}fio $BS block, 30 s...${C_R}"
 		DISK_TEST=$(timeout 35 "$FIO_CMD" --name=rand_rw_"$BS" --ioengine=libaio --rw=randrw --rwmixread=50 --bs="$BS" --iodepth=64 --numjobs=2 --size="$FIO_SIZE" --runtime=30 --gtod_reduce=1 --direct=1 --filename="$DISK_PATH/test.fio" --group_reporting --minimal 2> /dev/null | grep rand_rw_"$BS")
 		DISK_IOPS_R=$(echo "$DISK_TEST" | awk -F';' '{print $8}')
 		DISK_IOPS_W=$(echo "$DISK_TEST" | awk -F';' '{print $49}')
@@ -700,14 +695,14 @@ elif [ -z "$SKIP_FIO" ]; then
 
     # Display warning if conditions are met
     if [[ $warning -eq 1 ]];then
-        echo -en "\nWarning! You are running YABS on a ZFS Filesystem and your disk space is too low for the fio test. Your test results will be inaccurate. You need at least $mul_spa GB free in order to complete this test accurately. For more information, please see https://github.com/masonr/yet-another-bench-script/issues/13\n"
+        echo -en "\nWarning! You are running boxbench on a ZFS Filesystem and your disk space is too low for the fio test. Your test results will be inaccurate. You need at least $mul_spa GB free in order to complete this test accurately. For more information, please see https://github.com/masonr/yet-another-bench-script/issues/13\n"
     fi
 fi
 
-	echo -en "\nPreparing system for disk tests..."
+	echo -en "\n  ${C_D}preparing for disk tests...${C_R}"
 
 	# create temp directory to store disk write/read test files
-	DISK_PATH=$YABS_PATH/disk
+	DISK_PATH=$BOXBENCH_PATH/disk
 	mkdir -p "$DISK_PATH"
 
 	if [[ -z "$PREFER_BIN" && -n "$LOCAL_FIO" ]]; then # local fio has been detected, use instead of pre-compiled binary
@@ -778,16 +773,11 @@ fi
 		DISK_COUNT=0
 
 		# print disk speed test results
-		echo -e "fio Disk Speed Tests (Mixed R/W 50/50) (Partition $CURRENT_PARTITION):"
-		echo -e "---------------------------------"
+		hd "disk  fio random 50/50, $CURRENT_PARTITION"
+		printf "  ${C_D}%-6s %12s %12s %10s %10s${C_R}\n" "block" "read" "write" "iops r" "iops w"
 
 		while [[ $DISK_COUNT -lt $DISK_RESULTS_NUM ]] ; do
-			if [[ $DISK_COUNT -gt 0 ]]; then printf "%-10s | %-20s | %-20s\n" "" "" ""; fi
-			printf "%-10s | %-11s %8s | %-11s %8s\n" "Block Size" "${BLOCK_SIZES[DISK_COUNT]}" "(IOPS)" "${BLOCK_SIZES[DISK_COUNT+1]}" "(IOPS)"
-			printf "%-10s | %-11s %8s | %-11s %8s\n" "  ------" "---" "---- " "----" "---- "
-			printf "%-10s | %-11s %8s | %-11s %8s\n" "Read" "${DISK_RESULTS[DISK_COUNT*6+1]}" "(${DISK_RESULTS[DISK_COUNT*6+4]})" "${DISK_RESULTS[(DISK_COUNT+1)*6+1]}" "(${DISK_RESULTS[(DISK_COUNT+1)*6+4]})"
-			printf "%-10s | %-11s %8s | %-11s %8s\n" "Write" "${DISK_RESULTS[DISK_COUNT*6+2]}" "(${DISK_RESULTS[DISK_COUNT*6+5]})" "${DISK_RESULTS[(DISK_COUNT+1)*6+2]}" "(${DISK_RESULTS[(DISK_COUNT+1)*6+5]})"
-			printf "%-10s | %-11s %8s | %-11s %8s\n" "Total" "${DISK_RESULTS[DISK_COUNT*6]}" "(${DISK_RESULTS[DISK_COUNT*6+3]})" "${DISK_RESULTS[(DISK_COUNT+1)*6]}" "(${DISK_RESULTS[(DISK_COUNT+1)*6+3]})"
+			disk_row $DISK_COUNT; disk_row $((DISK_COUNT+1))
 			if [[ -n $JSON ]]; then
 				JSON_RESULT+='{"bs":"'${BLOCK_SIZES[DISK_COUNT]}'","speed_r":'${DISK_RESULTS_RAW[DISK_COUNT*6+1]}',"iops_r":'${DISK_RESULTS_RAW[DISK_COUNT*6+4]}
 				JSON_RESULT+=',"speed_w":'${DISK_RESULTS_RAW[DISK_COUNT*6+2]}',"iops_w":'${DISK_RESULTS_RAW[DISK_COUNT*6+5]}',"speed_rw":'${DISK_RESULTS_RAW[DISK_COUNT*6]}
@@ -822,7 +812,7 @@ function iperf_test {
 	I=1
 	while [ $I -le 3 ]
 	do
-		echo -en "Performing $MODE iperf3 send test to $HOST (Attempt #$I of 3)..."
+		echo -en "  ${C_D}iperf3 send  $HOST  (try $I/3)${C_R}"
 		# select a random iperf port from the range provided
 		PORT=$(shuf -i "$PORTS" -n 1)
 		# run the iperf test sending data from the host to the iperf server; includes
@@ -850,7 +840,7 @@ function iperf_test {
 	J=1
 	while [ $J -le 3 ]
 	do
-		echo -n "Performing $MODE iperf3 recv test from $HOST (Attempt #$J of 3)..."
+		echo -n "  ${C_D}iperf3 recv  $HOST  (try $J/3)${C_R}"
 		# select a random iperf port from the range provided
 		PORT=$(shuf -i "$PORTS" -n 1)
 		# run the iperf test receiving data from the iperf server to the host; includes
@@ -890,11 +880,8 @@ function launch_iperf {
 	[[ "$MODE" == *"IPv6"* ]] && IPERF_FLAGS="-6" || IPERF_FLAGS="-4"
 
 	# print iperf3 network speed results as they are completed
-	echo -e
-	echo -e "iperf3 Network Speed Tests ($MODE):"
-	echo -e "---------------------------------"
-	printf "%-15s | %-25s | %-15s | %-15s | %-15s\n" "Provider" "Location (Link)" "Send Speed" "Recv Speed" "Ping"
-	printf "%-15s | %-25s | %-15s | %-15s | %-15s\n" "-----" "-----" "----" "----" "----"
+	hd "iperf3 ${MODE,,}"
+	printf "  ${C_D}%-11s %-26s %12s %12s %9s${C_R}\n" "provider" "location" "send" "recv" "ping"
 
 	# loop through iperf locations array to run iperf test using each public iperf server
 	for (( i = 0; i < IPERF_LOCS_NUM; i++ )); do
@@ -912,7 +899,8 @@ function launch_iperf {
 			[[ -z $IPERF_SENDRESULT_VAL || "$IPERF_SENDRESULT_VAL" == *"0.00"* ]] && IPERF_SENDRESULT_VAL="busy" && IPERF_SENDRESULT_UNIT=""
 			[[ -z $IPERF_RECVRESULT_VAL || "$IPERF_RECVRESULT_VAL" == *"0.00"* ]] && IPERF_RECVRESULT_VAL="busy" && IPERF_RECVRESULT_UNIT=""
 			# print the speed results for the iperf location currently being evaluated
-			printf "%-15s | %-25s | %-15s | %-15s | %-15s\n" "${IPERF_LOCS[i*5+2]}" "${IPERF_LOCS[i*5+3]}" "$IPERF_SENDRESULT_VAL $IPERF_SENDRESULT_UNIT" "$IPERF_RECVRESULT_VAL $IPERF_RECVRESULT_UNIT" "$LATENCY_VAL"
+			S_OUT="$IPERF_SENDRESULT_VAL ${IPERF_SENDRESULT_UNIT//bits\/sec/bps}"; R_OUT="$IPERF_RECVRESULT_VAL ${IPERF_RECVRESULT_UNIT//bits\/sec/bps}"
+			printf "  %-11s %-26s %12s %12s %9s\n" "${IPERF_LOCS[i*5+2]}" "${IPERF_LOCS[i*5+3]}" "${S_OUT% }" "${R_OUT% }" "$LATENCY_VAL"
 			if [[ -n $JSON ]]; then
 				JSON_RESULT+='{"mode":"'$MODE'","provider":"'${IPERF_LOCS[i*5+2]}'","loc":"'${IPERF_LOCS[i*5+3]}
 				JSON_RESULT+='","send":"'$IPERF_SENDRESULT_VAL' '$IPERF_SENDRESULT_UNIT'","recv":"'$IPERF_RECVRESULT_VAL' '$IPERF_RECVRESULT_UNIT'","latency":"'$LATENCY_VAL'"},'
@@ -928,7 +916,7 @@ if [ -z "$SKIP_IPERF" ]; then
 		IPERF_CMD=iperf3
 	else
 		# create a temp directory to house the required iperf binary and library
-		IPERF_PATH=$YABS_PATH/iperf
+		IPERF_PATH=$BOXBENCH_PATH/iperf
 		mkdir -p "$IPERF_PATH"
 
 		# download iperf3 binary from the binary release on the repo
@@ -1017,7 +1005,7 @@ function launch_geekbench {
 	VERSION=$1
 
 	# create a temp directory to house all geekbench files
-	GEEKBENCH_PATH=$YABS_PATH/geekbench_$VERSION
+	GEEKBENCH_PATH=$BOXBENCH_PATH/geekbench_$VERSION
 	mkdir -p "$GEEKBENCH_PATH"
 
 	GB_URL=""
@@ -1067,7 +1055,7 @@ function launch_geekbench {
 		echo -e "\nGeekbench $VERSION requires tar to extract the download, but tar was not found."
 		echo -e "Install tar (e.g. 'dnf install tar' or 'apt install tar') and re-run. Skipping Geekbench $VERSION."
 	elif [[ $GB_RUN == *True* ]]; then # run GB test
-		echo -en "\nRunning GB$VERSION benchmark test... *cue elevator music*"
+		echo -en "\n  ${C_D}geekbench $VERSION running, a few minutes...${C_R}"
 
 		# check for local geekbench installed
 		if command -v "$GB_CMD" &>/dev/null; then
@@ -1127,13 +1115,10 @@ function launch_geekbench {
 
 			# print the Geekbench results
 			echo -en "\r\033[0K"
-			echo -e "Geekbench $VERSION Benchmark Test:"
-			echo -e "---------------------------------"
-			printf "%-15s | %-30s\n" "Test" "Value"
-			printf "%-15s | %-30s\n" "" ""
-			printf "%-15s | %-30s\n" "Single Core" "$GEEKBENCH_SCORES_SINGLE"
-			printf "%-15s | %-30s\n" "Multi Core" "$GEEKBENCH_SCORES_MULTI"
-			printf "%-15s | %-30s\n" "Full Test" "$GEEKBENCH_URL"
+			hd "geekbench $VERSION"
+			row "single" "$GEEKBENCH_SCORES_SINGLE"
+			row "multi" "$GEEKBENCH_SCORES_MULTI"
+			row "result" "$GEEKBENCH_URL"
 
 			if [[ -n $JSON ]]; then
 				JSON_RESULT+='{"version":'$VERSION',"single":'${GEEKBENCH_SCORES_SINGLE:-null}',"multi":'${GEEKBENCH_SCORES_MULTI:-null}
@@ -1168,17 +1153,17 @@ if [ -z "$SKIP_GEEKBENCH" ]; then
 	[[ -n $JSON ]] && JSON_RESULT+="]"
 fi
 
-# finished all tests, clean up all YABS files and exit
+# finished all tests, clean up all boxbench files and exit
 echo -e
-rm -rf "$YABS_PATH"
+rm -rf "$BOXBENCH_PATH"
 
-YABS_END_TIME=$(date +%s)
+BOXBENCH_END_TIME=$(date +%s)
 
 # calculate_time_taken
-# Purpose: This method is designed to find the time taken for the completion of a YABS run.
+# Purpose: This method is designed to find the time taken for the completion of a boxbench run.
 # Parameters:
-#          1. YABS_END_TIME - time when GB has completed and all files are removed
-#          2. YABS_START_TIME - time when YABS is started
+#          1. BOXBENCH_END_TIME - time when GB has completed and all files are removed
+#          2. BOXBENCH_START_TIME - time when boxbench is started
 function calculate_time_taken() {
 	end_time=$1
 	start_time=$2
@@ -1187,14 +1172,14 @@ function calculate_time_taken() {
 	if [ ${time_taken} -gt 60 ]; then
 		min=$(( time_taken / 60 ))
 		sec=$(( time_taken % 60 ))
-		echo "YABS completed in ${min} min ${sec} sec"
+		echo "boxbench completed in ${min} min ${sec} sec"
 	else
-		echo "YABS completed in ${time_taken} sec"
+		echo "boxbench completed in ${time_taken} sec"
 	fi
 	[[ -n $JSON ]] && JSON_RESULT+=",\"runtime\":{\"start\":$start_time,\"end\":$end_time,\"elapsed\":$time_taken}"
 }
 
-calculate_time_taken "$YABS_END_TIME" "$YABS_START_TIME"
+calculate_time_taken "$BOXBENCH_END_TIME" "$BOXBENCH_START_TIME"
 
 if [[ -n $JSON ]]; then
 	JSON_RESULT+="}"
@@ -1225,7 +1210,7 @@ if [[ -n $JSON ]]; then
 			BB_RESP=$(wget -qO- -T 20 --post-data="$JSON_RESULT" --header='Content-Type:application/json' "https://report.boxbench.co/api/submit")
 		fi
 		BB_URL=$(echo "$BB_RESP" | sed -n 's/.*"url": *"\([^"]*\)".*/\1/p')
-		[[ -n $BB_URL ]] && echo -e "\nReport (valid 24 hours): $BB_URL"
+		[[ -n $BB_URL ]] && { hd "report"; echo -e "  $BB_URL  ${C_D}(24 hours)${C_R}"; }
 	fi
 
 	# print json result to screen
