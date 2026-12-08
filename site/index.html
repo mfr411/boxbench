@@ -3,162 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>boxbench · server benchmark report</title>
-<meta name="description" content="boxbench: one command to benchmark CPU, disk and network of any Linux server. Open source, based on yet-another-bench-script.">
+<title>boxbench</title>
+<meta name="description" content="Server benchmark script with a 24 hour result page. Fork of yet-another-bench-script.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#fbfaf7;--ink:#1c1b19;--mute:#6f6b63;--rule:#d9d4c8;--soft:#f1ede4;--acc:#b4452c;--mono:"IBM Plex Mono","DejaVu Sans Mono",ui-monospace,monospace;--sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
-a{color:inherit}
-.wrap{max-width:1040px;margin:0 auto;padding:0 28px}
-header{border-bottom:2px solid var(--ink)}
-header .wrap{display:flex;justify-content:space-between;align-items:baseline;padding-top:22px;padding-bottom:12px}
-.brand{font:600 20px var(--mono);text-decoration:none;letter-spacing:-.01em}
-.brand em{font-style:normal;color:var(--acc)}
-nav{display:flex;gap:26px;font:500 13px var(--mono)}
-nav a{text-decoration:none;color:var(--mute)}
-nav a:hover{color:var(--acc)}
-.hero{padding:76px 0 56px}
-.hero .tag{font:500 12.5px var(--mono);color:var(--acc);letter-spacing:.08em;text-transform:uppercase}
-h1{font:600 clamp(34px,6vw,60px)/1.04 var(--sans);letter-spacing:-.03em;margin:14px 0 18px;max-width:18ch}
-.lead{font-size:19px;color:#3d3a35;max-width:56ch;margin:0 0 34px}
-.cmd{display:flex;align-items:stretch;border:1px solid var(--ink);background:#fff;max-width:640px}
-.cmd code{flex:1;padding:15px 18px;font:500 15px var(--mono);overflow-x:auto;white-space:nowrap}
-.cmd code b{color:var(--acc);font-weight:500;user-select:none}
-.cmd button{border:0;border-left:1px solid var(--ink);background:var(--ink);color:#fff;font:500 13px var(--mono);padding:0 20px;cursor:pointer}
-.cmd button:hover{background:var(--acc)}
-.sub{margin-top:12px;font:13px var(--mono);color:var(--mute)}
-section{padding:44px 0;border-top:1px solid var(--rule)}
-h2{font:600 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin:0 0 22px;display:flex;justify-content:space-between;border-bottom:1px solid var(--ink);padding-bottom:8px}
-h2 span{font-weight:400;color:var(--mute);text-transform:none;letter-spacing:0}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-top:1px solid var(--rule)}
-.grid div{padding:20px 20px 20px 0;border-bottom:1px solid var(--rule)}
-.grid h3{font:600 14px var(--mono);margin:0 0 6px;color:var(--acc)}
-.grid p{margin:0;font-size:14.5px;color:#4a4740}
-.cols{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}
-table{width:100%;border-collapse:collapse;font:13px var(--mono)}
-th{font-weight:400;color:var(--mute);text-align:right;padding:6px 0;border-bottom:1px solid var(--rule)}
-td{text-align:right;padding:6px 0;border-bottom:1px dotted var(--rule)}
+body{margin:0;background:#fbfaf7;color:#1f1f1f;font:14px/1.5 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif;max-width:1000px;padding:34px 48px 20px}
+td,th,code{font-family:"IBM Plex Mono","DejaVu Sans Mono",monospace;font-size:13px}
+header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #1f1f1f;padding-bottom:8px}
+.brand{font:600 17px "IBM Plex Mono","DejaVu Sans Mono",monospace;text-decoration:none;color:#1f1f1f}
+.brand em{font-style:normal;color:#b4452c}
+.id{color:#666;font-size:12.5px}.id a{color:#1f1f1f;margin-left:14px}
+h1{font:600 26px "IBM Plex Sans",Arial;margin:20px 0 2px;letter-spacing:-.01em}
+.spec{color:#555;margin-bottom:22px;max-width:70ch}
+pre{margin:0 0 6px;padding:12px 14px;border:1px solid #d8d4cc;background:#fff;font:13px/1.5 "IBM Plex Mono","DejaVu Sans Mono",monospace;overflow-x:auto}
+.hint{color:#777;font-size:12.5px}
+h2{font-size:12.5px;font-weight:600;margin:30px 0 6px;border-bottom:1px solid #1f1f1f;padding-bottom:4px;display:flex;justify-content:space-between}
+h2 span{font-weight:400;color:#777}
+.cols{display:grid;grid-template-columns:1fr 1fr;column-gap:48px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:400;color:#777;text-align:right;padding:5px 0;border-bottom:1px solid #d8d4cc}
+td{text-align:right;padding:5px 0;border-bottom:1px dotted #d8d4cc}
 th:first-child,td:first-child{text-align:left}
-td.k{color:var(--mute)}
-tr.hl td{background:var(--soft)}
-.gb{display:flex;gap:46px;margin:8px 0 22px}
-.gb .n{font:600 40px var(--mono);letter-spacing:-.03em;display:block;line-height:1.1}
-.gb small{color:var(--mute);font:12px var(--mono)}
-.note{font:12.5px var(--mono);color:var(--mute);margin-top:14px}
-.term{background:#1c1b19;color:#e8e4da;font:13px/1.55 var(--mono);padding:22px 24px;overflow-x:auto;white-space:pre}
-.term .c{color:#8d887c}.term .a{color:#e07a5f}
-.steps{counter-reset:s;list-style:none;margin:0;padding:0}
-.steps li{counter-increment:s;display:grid;grid-template-columns:48px 1fr;padding:14px 0;border-bottom:1px solid var(--rule)}
-.steps li:before{content:"0" counter(s);font:600 14px var(--mono);color:var(--acc)}
-.steps code{font:13.5px var(--mono);background:var(--soft);padding:2px 6px}
-.flags{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}
-.flags table td:first-child{color:var(--acc)}
-footer{border-top:2px solid var(--ink);margin-top:20px;padding:18px 0 40px;font:12.5px var(--mono);color:var(--mute)}
-footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
-@media(max-width:820px){.grid{grid-template-columns:1fr 1fr}.cols,.flags{grid-template-columns:1fr}.cols>div+div{margin-top:30px}nav{display:none}.hero{padding:48px 0 36px}.gb{gap:30px}}
-@media(max-width:520px){.grid{grid-template-columns:1fr}.cmd{flex-direction:column}.cmd button{border-left:0;border-top:1px solid var(--ink);padding:12px}}
+td.k{color:#666}
+.opt td:nth-child(2){text-align:left;padding-left:20px;color:#444;font-family:"IBM Plex Sans",Arial;font-size:13.5px}
+.n{font:600 34px "IBM Plex Mono","DejaVu Sans Mono",monospace;letter-spacing:-.02em}
+.gb{display:flex;gap:42px;margin-top:6px}.gb small{display:block;color:#777;font:12px "IBM Plex Sans",Arial}
+footer{margin-top:34px;color:#888;font-size:12px;border-top:1px solid #d8d4cc;padding-top:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+footer a{color:#888}
+@media(max-width:760px){body{padding:24px 18px}.cols{grid-template-columns:1fr}header{flex-direction:column;gap:4px}}
 </style>
 </head>
 <body>
-<header><div class="wrap">
+<header>
   <a class="brand" href="/">box<em>bench</em></a>
-  <nav><a href="#tests">tests</a><a href="#sample">sample</a><a href="#usage">usage</a><a href="https://github.com/mfr411/boxbench">github</a></nav>
-</div></header>
+  <div class="id">1.0 <a href="https://github.com/mfr411/boxbench">github</a><a href="/run">script</a></div>
+</header>
 
-<main class="wrap">
-<div class="hero">
-  <div class="tag">server benchmark</div>
-  <h1>One command.<br>A full report sheet.</h1>
-  <p class="lead">CPU, memory, disk and network benchmarked in a single run. Every run ends with a shareable report page that stays online for 24 hours. No dependencies to install, no root required.</p>
-  <div class="cmd"><code><b>$ </b><span id="c">curl -sL boxbench.co/run | bash</span></code><button onclick="navigator.clipboard.writeText(document.getElementById('c').textContent);this.textContent='copied';setTimeout(()=>this.textContent='copy',1400)">copy</button></div>
-  <div class="sub">Linux x86_64 / aarch64 · Debian, Ubuntu, RHEL family, Alpine</div>
+<h1>Server benchmark</h1>
+<div class="spec">CPU, disk, network and Geekbench in one run. When it finishes you get a link to a result page, kept for 24 hours. Fork of yet-another-bench-script.</div>
+
+<pre>curl -sL boxbench.co/run | bash</pre>
+<div class="hint">Linux x86_64 / aarch64, needs curl or wget, no root. Takes 8 to 15 minutes. Add <code>--no-share</code> to skip the upload.</div>
+
+<h2>Options</h2>
+<div class="cols">
+<table class="opt">
+<tr><td>-r</td><td>fewer iperf3 locations</td></tr>
+<tr><td>-i</td><td>skip iperf3</td></tr>
+<tr><td>-f</td><td>skip disk test</td></tr>
+<tr><td>-g</td><td>skip Geekbench</td></tr>
+</table>
+<table class="opt">
+<tr><td>-j</td><td>print JSON at the end</td></tr>
+<tr><td>-w file</td><td>write JSON to file</td></tr>
+<tr><td>-p list</td><td>custom iperf3 servers</td></tr>
+<tr><td>--no-share</td><td>do not publish the result</td></tr>
+</table>
 </div>
 
-<section id="tests">
-  <h2>What it measures <span>four groups</span></h2>
-  <div class="grid">
-    <div><h3>system</h3><p>CPU model, cores, AES-NI, virtualization, RAM, swap, disk, kernel and ASN of the public IP.</p></div>
-    <div><h3>disk</h3><p>fio at 4k, 64k, 512k and 1m block sizes, mixed 50/50 read/write, with IOPS.</p></div>
-    <div><h3>cpu score</h3><p>Geekbench 6 single-core and multi-core score, with a link to the full Geekbench result.</p></div>
-    <div><h3>iperf3</h3><p>8 parallel streams, send and receive, IPv4 and IPv6, against public servers such as Clouvider and Scaleway.</p></div>
-  </div>
-</section>
+<h2>Example result <span>sample values, not a real run</span></h2>
+<div class="cols">
+<div><table>
+<tr><td class="k">CPU</td><td>4 × 2.75 GHz</td></tr>
+<tr><td class="k">AES-NI / VM-x</td><td>yes / yes</td></tr>
+<tr><td class="k">RAM / Swap</td><td>7.8 / 2.0 GiB</td></tr>
+<tr><td class="k">Disk</td><td>79.0 GiB</td></tr>
+<tr><td class="k">IPv4 / IPv6</td><td>yes / yes</td></tr></table>
+<div class="gb"><div><span class="n">2148</span><small>single-core</small></div><div><span class="n">7902</span><small>multi-core</small></div></div></div>
+<div><table>
+<tr><th>block</th><th>read</th><th>write</th><th>iops (r)</th></tr>
+<tr><td>4k</td><td>412 MB/s</td><td>398 MB/s</td><td>103k</td></tr>
+<tr><td>64k</td><td>1.62 GB/s</td><td>1.55 GB/s</td><td>25.3k</td></tr>
+<tr><td>512k</td><td>2.88 GB/s</td><td>2.71 GB/s</td><td>5.6k</td></tr>
+<tr><td>1m</td><td>3.21 GB/s</td><td>2.98 GB/s</td><td>3.1k</td></tr></table></div>
+</div>
+<table style="margin-top:18px">
+<tr><th>iperf3</th><th>location</th><th>send</th><th>recv</th></tr>
+<tr><td>Clouvider</td><td>London, UK</td><td>1,610 Mbps</td><td>2,390 Mbps</td></tr>
+<tr><td>Clouvider</td><td>New York, US</td><td>9,100 Mbps</td><td>8,850 Mbps</td></tr>
+<tr><td>Scaleway</td><td>Paris, FR</td><td>4,310 Mbps</td><td>3,980 Mbps</td></tr></table>
 
-<section id="sample">
-  <h2>Sample result <span>illustrative numbers</span></h2>
-  <div class="cols">
-    <div>
-      <table>
-        <tr><td class="k">CPU</td><td>4 &times; 2.75 GHz</td></tr>
-        <tr><td class="k">AES-NI / VM-x</td><td>yes / yes</td></tr>
-        <tr><td class="k">RAM / Swap</td><td>7.8 / 2.0 GiB</td></tr>
-        <tr><td class="k">Disk</td><td>79.0 GiB</td></tr>
-        <tr><td class="k">IPv4 / IPv6</td><td>yes / yes</td></tr>
-      </table>
-      <div class="gb"><div><span class="n">2148</span><small>geekbench 6 single</small></div><div><span class="n">7902</span><small>geekbench 6 multi</small></div></div>
-    </div>
-    <div>
-      <table>
-        <tr><th>block</th><th>read</th><th>write</th><th>iops (r)</th></tr>
-        <tr><td>4k</td><td>412 MB/s</td><td>398 MB/s</td><td>103k</td></tr>
-        <tr><td>64k</td><td>1.62 GB/s</td><td>1.55 GB/s</td><td>25.3k</td></tr>
-        <tr><td>512k</td><td>2.88 GB/s</td><td>2.71 GB/s</td><td>5.6k</td></tr>
-        <tr><td>1m</td><td>3.21 GB/s</td><td>2.98 GB/s</td><td>3.1k</td></tr>
-      </table>
-    </div>
-  </div>
-  <div class="note">Sample values only, not a real measurement.</div>
-</section>
-
-<section>
-  <h2>Terminal output <span>plain log</span></h2>
-<div class="term"><span class="c"># system</span>
-cpu        4 x 2.75 GHz   aes-ni yes   vm-x yes
-ram        7.8 GiB        swap 2.0 GiB
-disk       79.0 GiB
-
-<span class="c"># iperf3</span>
-Clouvider  London, UK     1610 / 2390 Mbps
-Clouvider  NYC, US        9100 / 8850 Mbps
-
-<span class="c"># disk (fio)</span>
-4k         412 / 398 MB/s    103k iops
-[########--] 80%
-
-<span class="c"># geekbench 6</span>
-single 2148    multi 7902
-
-<span class="a">Report (valid 24 hours): https://report.boxbench.co/k3f9q2xa</span></div>
-</section>
-
-<section id="usage">
-  <h2>Usage</h2>
-  <ol class="steps">
-    <li><div>Run the script: <code>curl -sL boxbench.co/run | bash</code></div></li>
-    <li><div>Wait about 8 to 15 minutes, depending on link speed and Geekbench.</div></li>
-    <li><div>Open the report link printed at the end. It is deleted automatically after 24 hours. Add <code>.json</code> to the link for raw data.</div></li>
-  </ol>
-  <div class="flags" style="margin-top:28px">
-    <table>
-      <tr><td>-r</td><td>reduced, skips long network tests</td></tr>
-      <tr><td>-n</td><td>skip network info lookup</td></tr>
-      <tr><td>--no-share</td><td>do not publish the report page</td></tr>
-    </table>
-    <table>
-      <tr><td>-j</td><td>print JSON result</td></tr>
-      <tr><td>-i</td><td>skip iperf3</td></tr>
-      <tr><td>-g</td><td>skip Geekbench</td></tr>
-    </table>
-  </div>
-</section>
-</main>
-
-<footer><div class="wrap"><span>boxbench 1.0</span><span>based on yet-another-bench-script &middot; WTFPL</span></div></footer>
+<footer><span>boxbench 1.0</span><span>based on <a href="https://github.com/masonr/yet-another-bench-script">yet-another-bench-script</a></span></footer>
 </body>
 </html>
