@@ -1,0 +1,45 @@
+server {
+    listen 31.56.30.22:80;
+    server_name boxbench.co www.boxbench.co report.boxbench.co;
+    location /.well-known/acme-challenge/ { root /var/www/html; }
+    location / { return 301 https://boxbench.co$request_uri; }
+}
+server {
+    listen 31.56.30.22:443 ssl http2;
+    server_name www.boxbench.co;
+    ssl_certificate /etc/letsencrypt/live/boxbench.co/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/boxbench.co/privkey.pem;
+    return 301 https://boxbench.co$request_uri;
+}
+server {
+    listen 31.56.30.22:443 ssl http2;
+    server_name boxbench.co;
+    ssl_certificate /etc/letsencrypt/live/boxbench.co/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/boxbench.co/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    root /srv/boxbench-site;
+    index index.html;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    gzip on; gzip_types text/css application/javascript image/svg+xml;
+    location = /run { default_type text/plain; add_header Cache-Control "no-cache"; }
+    location / { try_files $uri $uri/ =404; }
+    location ~ /\. { deny all; }
+}
+server {
+    listen 31.56.30.22:443 ssl http2;
+    server_name report.boxbench.co;
+    ssl_certificate /etc/letsencrypt/live/report.boxbench.co/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/report.boxbench.co/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    client_max_body_size 300k;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Robots-Tag "noindex" always;
+    location / { proxy_pass http://127.0.0.1:8097; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_read_timeout 30s; }
+    location = /api/submit { limit_except POST { deny all; } proxy_pass http://127.0.0.1:8097; }
+}

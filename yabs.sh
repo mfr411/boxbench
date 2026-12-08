@@ -66,6 +66,10 @@ unset PREFER_BIN SKIP_FIO SKIP_IPERF SKIP_GEEKBENCH SKIP_NET PRINT_HELP REDUCE_N
 GEEKBENCH_6="True" # gb6 test enabled by default
 
 # get any arguments that were passed to the script and set the associated skip flags (if applicable)
+# long option: --no-share
+for a in "$@"; do [[ $a = --no-share ]] && NO_SHARE="True"; done
+set -- $(for a in "$@"; do [[ $a = --no-share ]] || echo "$a"; done)
+
 while getopts 'bfdignhr45796jw:s:p:' flag; do
 	case "${flag}" in
 		b) PREFER_BIN="True" ;;
@@ -88,6 +92,8 @@ while getopts 'bfdignhr45796jw:s:p:' flag; do
 		*) exit 1 ;;
 	esac
 done
+# collect JSON by default so the report page can be published
+[[ -z $NO_SHARE ]] && [[ $JSON != *p* ]] && JSON+="p"
 
 # check for local fio/iperf installs
 if command -v fio >/dev/null 2>&1; then
@@ -160,6 +166,7 @@ if [ -n "$PRINT_HELP" ]; then
 	echo -e "       -j : print jsonified YABS results at conclusion of test"
 	echo -e "       -w <filename> : write jsonified YABS results to disk using file name provided"
 	echo -e "       -s <url> : send jsonified YABS results to URL"
+	echo -e "       --no-share : do not publish the result page on report.boxbench.co"
 	echo -e "       -p <servers> : specify custom iperf servers (format: host:port_range:name:location:network_modes)"
 	echo -e "                      multiple servers separated by commas"
 	echo -e "                      example: -p \"example.com:5201-5210:MyServer:New York (10G):IPv4|IPv6\""
@@ -1208,6 +1215,17 @@ if [[ -n $JSON ]]; then
 				wget -qO- --post-data=''"$JSON_RESULT"'' --header='Content-Type:application/json' "$JSON_SITE"
 			fi
 		done
+	fi
+
+	# publish result page (kept for 24 hours)
+	if [[ -z $NO_SHARE ]]; then
+		if [[ -n $LOCAL_CURL ]]; then
+			BB_RESP=$(curl -s -m 20 -H "Content-Type:application/json" -X POST --data "$JSON_RESULT" "https://report.boxbench.co/api/submit")
+		else
+			BB_RESP=$(wget -qO- -T 20 --post-data="$JSON_RESULT" --header='Content-Type:application/json' "https://report.boxbench.co/api/submit")
+		fi
+		BB_URL=$(echo "$BB_RESP" | sed -n 's/.*"url": *"\([^"]*\)".*/\1/p')
+		[[ -n $BB_URL ]] && echo -e "\nReport (valid 24 hours): $BB_URL"
 	fi
 
 	# print json result to screen
