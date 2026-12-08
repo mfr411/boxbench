@@ -1,7 +1,7 @@
-## YABS Pre-Compiled Binaries
+## boxbench Pre-Compiled Binaries
 
 This directory contains the compilation scripts used to build the fio and iperf3
-binaries that YABS uses. **The binaries themselves are no longer committed to the
+binaries that boxbench uses. **The binaries themselves are no longer committed to the
 repository** - they are built automatically by GitHub Actions workflows
 ([build-fio.yml](../.github/workflows/build-fio.yml) and
 [build-iperf3.yml](../.github/workflows/build-iperf3.yml)) on GitHub-hosted
@@ -18,7 +18,7 @@ VirusTotal scan summary in the release notes, and the exact upstream source
 tarball the binaries were built from. Binaries are cross-compiled with musl
 toolchains for maximum portability.
 
-At runtime, yabs.sh auto-detects the latest `fio-*`/`iperf3-*` release via the
+At runtime, boxbench.sh auto-detects the latest `fio-*`/`iperf3-*` release via the
 repository's releases feed and downloads the appropriate binary for the host
 architecture. If the lookup fails, it falls back to a pinned release tag.
 

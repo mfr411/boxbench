@@ -1,88 +1,105 @@
 # boxbench
 
-One command to benchmark a Linux server. CPU, memory, disk and network in a single run, ending with a shareable report page that stays online for 24 hours.
+Benchmark a Linux server with one command. CPU, disk, network and Geekbench in a single run, ending with a result page that stays online for 24 hours.
 
-Website: https://boxbench.co
+**https://boxbench.co**
 
 ```bash
 curl -sL boxbench.co/run | bash
 ```
 
-boxbench is a fork of [yet-another-bench-script](https://github.com/masonr/yet-another-bench-script) (YABS) by Mason Rowe. All benchmark logic comes from YABS. This fork adds the report page and the `--no-share` option.
+```
+boxbench 1.0  boxbench.co
+
+# system
+  cpu       Intel Xeon E5-2699 v3 @ 2.30GHz
+  ram       1.9 GiB
+  disk      19.6 GiB
+
+# disk  fio random 50/50, /dev/sda1
+  block          read        write     iops r     iops w
+  4k        412 MB/s     398 MB/s       103k       99k
+
+# iperf3 ipv4
+  provider    location                          send         recv      ping
+  Clouvider   London, UK (10G)              1.61 Gbps    2.39 Gbps   165 ms
+
+# report
+  https://report.boxbench.co/k3f9q2xa  (24 hours)
+```
+
+Sample values for illustration. boxbench is a fork of [yet-another-bench-script](https://github.com/masonr/yet-another-bench-script) by Mason Rowe. The benchmark logic comes from there. This fork changes the output format and adds the result page.
+
+## Requirements
+
+- Linux, x86_64 or aarch64
+- `curl` or `wget`
+- Root is not needed
+- About 8 to 15 minutes. The network test uses as much bandwidth as the port allows for roughly 20 seconds per location.
 
 ## What it measures
 
 | Group | Details |
 |---|---|
-| System | CPU model, cores, frequency, AES-NI, VM-x/AMD-V, RAM, swap, disk, distro, kernel, IPv4/IPv6, ISP and ASN |
-| Disk | fio at 4k, 64k, 512k and 1m block sizes, random read/write mix 50/50, speed and IOPS |
-| Network | iperf3 with 8 parallel streams, send and receive, IPv4 and IPv6 |
-| CPU score | Geekbench 6 single-core and multi-core (Geekbench 4, 5 and 7 optional) |
+| System | CPU, cores, AES-NI, VM-x, RAM, swap, disk, distro, kernel, virtualization, IPv4/IPv6, ISP and ASN |
+| Disk | fio random read/write 50/50 at 4k, 64k, 512k and 1m. Speed and IOPS |
+| Network | iperf3 send and receive, ping, IPv4 and IPv6, against public servers |
+| CPU score | Geekbench 6 single-core and multi-core. Versions 4, 5 and 7 are optional |
 
-## Usage
-
-```bash
-# full run, about 8 to 15 minutes
-curl -sL boxbench.co/run | bash
-
-# with flags
-curl -sL boxbench.co/run | bash -s -- -r
-
-# wget
-wget -qO- boxbench.co/run | bash
-```
-
-- Needs `curl` or `wget`. If `fio` or `iperf3` is already installed, the local package is used. Otherwise YABS downloads static binaries.
-- Linux x86_64 and aarch64. Root is not required.
-- By default the script saturates the network port for about 20 seconds per iperf3 location. On low-bandwidth servers use `-r` (fewer locations) or `-i` (no network test).
-- Windows users can run it under WSL 2.
+If `fio` or `iperf3` is installed, the local copy is used. Otherwise a static binary is downloaded.
 
 ## Options
 
+Pass options after `bash -s --`:
+
+```bash
+curl -sL boxbench.co/run | bash -s -- -r
+```
+
 | Flag | Description |
 |---|---|
-| `-r` | Reduced iperf3 locations (less bandwidth) |
-| `-i` | Skip iperf3 |
-| `-f` / `-d` | Skip fio disk test |
-| `-g` | Skip Geekbench |
-| `-n` | Skip network information lookup |
-| `-b` | Prefer pre-compiled binaries over local fio/iperf3 |
-| `-4` `-5` `-7` `-9` `-6` | Select Geekbench version |
-| `-p <list>` | Custom iperf3 server list |
-| `-j` | Print JSON result at the end |
-| `-w <file>` | Write JSON result to a file |
-| `-s <url>` | Send JSON result to another URL |
-| `--no-share` | Do not publish the report page |
-| `-h` | Show help |
+| `-r` | fewer iperf3 locations (less bandwidth) |
+| `-i` | skip iperf3 |
+| `-f` `-d` | skip disk test |
+| `-g` | skip Geekbench |
+| `-n` | skip network info lookup |
+| `-b` | prefer downloaded binaries over local fio/iperf3 |
+| `-4` `-5` `-6` `-7` `-9` | choose Geekbench version (`-9` runs 4 and 5) |
+| `-p <list>` | custom iperf3 server list |
+| `-j` | print the JSON result |
+| `-w <file>` | write the JSON result to a file |
+| `-s <url>` | send the JSON result to your own URL |
+| `--no-share` | do not publish the result page |
+| `-h` | help |
 
-Flags can be combined, for example `-fg` runs the network test only.
+Flags can be combined. For example `-fg` runs the network test only.
 
-## Report page
+## Result page
 
-When the run finishes, the script prints a link:
-
-```
-Report (valid 24 hours): https://report.boxbench.co/k3f9q2xa
-```
-
-- Each report has a random 8-character id. It is unlisted and marked `noindex`.
-- It is deleted automatically after 24 hours.
-- Append `.json` to the link for the raw result.
-- The page shows system information, disk, iperf3 and Geekbench results.
-
-What is sent: the JSON produced by YABS (hardware summary, benchmark numbers, ISP and ASN of the public IP). The report service does not store the IP address of the submitter. Use `--no-share` and nothing is uploaded.
-
-## Repository layout
+At the end of a run the script prints a link:
 
 ```
-yabs.sh              benchmark script (served at boxbench.co/run)
-report/server.py     report service, Python 3, no dependencies
-report/nginx.conf.example
-site/                landing page
-bin/                 fio and iperf3 static binaries (from upstream)
+# report
+  https://report.boxbench.co/k3f9q2xa  (24 hours)
 ```
 
-## Self-hosting the report service
+- Each page has a random 8 character id and is not listed anywhere (`noindex`).
+- It is deleted after 24 hours.
+- Add `.json` to the link for the raw result.
+
+The upload contains the JSON result: hardware summary, benchmark numbers, and the ISP and ASN of the public IP. Use `--no-share` to upload nothing.
+
+## Repository
+
+| Path | Purpose |
+|---|---|
+| `boxbench.sh` | the benchmark script, served at `boxbench.co/run` |
+| `report/server.py` | result page service, Python 3 standard library only |
+| `report/nginx.conf.example` | nginx config used in production |
+| `site/` | landing page |
+| `bin/` | scripts that build the fio and iperf3 binaries (see `bin/README.md`) |
+
+## Run your own result page
 
 ```bash
 python3 report/server.py        # listens on 127.0.0.1:8097
@@ -90,28 +107,12 @@ python3 report/server.py        # listens on 127.0.0.1:8097
 
 | Endpoint | Behavior |
 |---|---|
-| `POST /api/submit` | JSON body up to 256 KB, returns `{"id": "...", "url": "..."}` |
-| `GET /<id>` | Rendered report |
-| `GET /<id>.json` | Raw result |
+| `POST /api/submit` | JSON body up to 256 KB, returns the page id and URL |
+| `GET /<id>` | result page |
+| `GET /<id>.json` | raw result |
 
-Put it behind nginx with TLS (see `report/nginx.conf.example`). Expired files are purged on each request. To point the script to your own instance, replace `report.boxbench.co` in `yabs.sh`.
+Put it behind nginx with TLS, using `report/nginx.conf.example` as a starting point. Result files are stored in `/srv/boxbench-report/data` and expire after 24 hours. To use your own host, change `report.boxbench.co` in `boxbench.sh`.
 
 ## Credits and license
 
-Based on [yet-another-bench-script](https://github.com/masonr/yet-another-bench-script) by Mason Rowe, with inspiration from bench.sh, nench.sh and ServerBench.
-
-```
-            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
-                    Version 2, December 2004
-
- Copyright (C) 2019 Mason Rowe <mason@rowe.sh>
-
- Everyone is permitted to copy and distribute verbatim or modified
- copies of this license document, and changing it is allowed as long
- as the name is changed.
-
-            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
-   TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
-
-  0. You just DO WHAT THE FUCK YOU WANT TO.
-```
+Based on [yet-another-bench-script](https://github.com/masonr/yet-another-bench-script) by Mason Rowe, which draws on bench.sh, nench.sh and ServerBench. Released under the WTFPL, see [LICENSE](LICENSE).
