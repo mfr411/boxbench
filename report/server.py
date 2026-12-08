@@ -108,6 +108,11 @@ def page(rid, d, created):
         for i in d.get("iperf") or [])
     iperf_html = f"<h2>iperf3 <span>public servers</span></h2><table><tr><th>mode</th><th>provider</th><th>location</th><th>send</th><th>recv</th></tr>{irows}</table>" if irows else ""
 
+    srows = "".join(
+        f"<tr><td>{e(i.get('region',''))}</td><td>{e(i.get('server',''))}</td><td>{e(i.get('down',''))}</td><td>{e(i.get('up',''))}</td><td>{e(str(i.get('latency','')))} ms</td></tr>"
+        for i in d.get("speedtest") or [])
+    st_html = f"<h2>speedtest.net <span>random servers</span></h2><table><tr><th>region</th><th>server</th><th>download</th><th>upload</th><th>ping</th></tr>{srows}</table>" if srows else ""
+
     expires = time.strftime("%d %b %Y, %H:%M WIB", time.gmtime(created + TTL + 7 * 3600))
     made = time.strftime("%d %b %Y, %H:%M WIB", time.gmtime(created + 7 * 3600))
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -117,7 +122,7 @@ def page(rid, d, created):
 <header><div class=wrap><a class=brand href="https://boxbench.co">box<em>bench</em></a><div class=id>report {e(rid)} · {made}<a href="/{e(rid)}.json">json</a></div></div></header>
 <main class=wrap><h1>{e(host)}</h1><div class=spec>{e(spec)}</div><div class=exp>available until {expires}</div>
 <div class=cols><div><h2>System</h2><table>{sysrows}</table><div class=gb>{gbhtml}</div></div><div>{disk_html}</div></div>
-{iperf_html}</main>
+{st_html}{iperf_html}</main>
 <footer><div class=wrap><span>boxbench 1.0</span><span>based on yet-another-bench-script</span></div></footer></body></html>"""
 
 class H(BaseHTTPRequestHandler):

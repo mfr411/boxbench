@@ -61,7 +61,7 @@ else
 fi
 
 # flags to skip certain performance tests
-unset PREFER_BIN SKIP_FIO SKIP_IPERF SKIP_GEEKBENCH SKIP_NET PRINT_HELP REDUCE_NET GEEKBENCH_4 GEEKBENCH_5 GEEKBENCH_6 GEEKBENCH_7 DD_FALLBACK IPERF_DL_FAIL JSON JSON_SEND JSON_RESULT JSON_FILE IPERF_SERVERS
+unset PREFER_BIN SKIP_FIO SKIP_IPERF SKIP_SPEEDTEST SKIP_GEEKBENCH SKIP_NET PRINT_HELP REDUCE_NET GEEKBENCH_4 GEEKBENCH_5 GEEKBENCH_6 GEEKBENCH_7 DD_FALLBACK IPERF_DL_FAIL JSON JSON_SEND JSON_RESULT JSON_FILE IPERF_SERVERS
 GEEKBENCH_6="True" # gb6 test enabled by default
 
 # get any arguments that were passed to the script and set the associated skip flags (if applicable)
@@ -69,7 +69,7 @@ GEEKBENCH_6="True" # gb6 test enabled by default
 for a in "$@"; do [[ $a = --no-share ]] && NO_SHARE="True"; done
 set -- $(for a in "$@"; do [[ $a = --no-share ]] || echo "$a"; done)
 
-while getopts 'bfdignhr45796jw:s:p:' flag; do
+while getopts 'bfdignthr45796jw:s:p:' flag; do
 	case "${flag}" in
 		b) PREFER_BIN="True" ;;
 		f) SKIP_FIO="True" ;;
@@ -77,6 +77,7 @@ while getopts 'bfdignhr45796jw:s:p:' flag; do
 		i) SKIP_IPERF="True" ;;
 		g) SKIP_GEEKBENCH="True" && unset GEEKBENCH_6 ;;
 		n) SKIP_NET="True" ;;
+		t) SKIP_SPEEDTEST="True" ;;
 		h) PRINT_HELP="True" ;;
 		r) REDUCE_NET="True" ;;
 		4) GEEKBENCH_4="True" && unset GEEKBENCH_6 ;;
@@ -178,6 +179,7 @@ if [ -n "$PRINT_HELP" ]; then
 	[[ -n $SKIP_IPERF ]] && echo -e "       -i, skipping iperf network test"
 	[[ -n $SKIP_GEEKBENCH ]] && echo -e "       -g, skipping geekbench test"
 	[[ -n $SKIP_NET ]] && echo -e "       -n, skipping network info lookup and print out"
+	[[ -n $SKIP_SPEEDTEST ]] && echo -e "       -t, skipping speedtest.net test"
 	[[ -n $REDUCE_NET ]] && echo -e "       -r, using reduced (3) iperf3 locations"
 	[[ -n $GEEKBENCH_4 ]] && echo -e "       running geekbench 4"
 	[[ -n $GEEKBENCH_5 ]] && echo -e "       running geekbench 5"
@@ -994,6 +996,73 @@ if [ -z "$SKIP_IPERF" ]; then
 		[[ -n $JSON ]] && JSON_RESULT=${JSON_RESULT::${#JSON_RESULT}-1} && JSON_RESULT+=']'
 	else
 		echo -e "\niperf3 binary download failed. Skipping iperf network tests..."
+	fi
+fi
+
+# speedtest_pick
+# Purpose: pick one random speedtest.net server from a country
+# Parameters: 1. COUNTRY name to search  2. CC two-letter country code
+# Output: "id|sponsor|city" or nothing
+function speedtest_pick {
+	local list
+	list=$($DL_CMD "https://www.speedtest.net/api/js/servers?engine=js&limit=30&search=$(echo "$1" | sed 's/ /%20/g')" 2>/dev/null | sed 's/},{/}\n{/g' | grep "\"cc\":\"$2\"" | grep -v '"https_functional":0')
+	[[ -z "$list" ]] && return
+	echo "$list" | shuf -n 1 2>/dev/null | awk -F'"' '{ for (i = 1; i < NF; i++) { if ($i == "id") id = $(i+2); if ($i == "sponsor") sp = $(i+2); if ($i == "name") nm = $(i+2) } print id "|" sp "|" nm }'
+}
+
+# speedtest_run
+# Purpose: run speedtest.net CLI against one server and print a table row
+# Parameters: 1. REGION label  2. SERVER "id|sponsor|city"
+function speedtest_run {
+	local sid=${2%%|*} rest=${2#*|} out dl ul lat jit
+	local sponsor=${rest%%|*} city=${rest#*|}
+	echo -en "  ${C_D}speedtest  $1  $sponsor${C_R}"
+	out=$("$SPEEDTEST_BIN" --accept-license --accept-gdpr -s "$sid" -f json 2>/dev/null)
+	echo -en "\r\033[2K"
+	dl=$(echo "$out" | grep -o '"download":{"bandwidth":[0-9]*' | grep -o '[0-9]*$')
+	ul=$(echo "$out" | grep -o '"upload":{"bandwidth":[0-9]*' | grep -o '[0-9]*$')
+	lat=$(echo "$out" | grep -o '"latency":[0-9.]*' | head -1 | cut -d: -f2)
+	if [[ -z $dl || -z $ul ]]; then
+		printf "  %-9s %-29s %12s %12s %9s\n" "$1" "${sponsor:0:17}, ${city:0:9}" "failed" "failed" "-"
+		return
+	fi
+	dl=$(awk -v b="$dl" 'BEGIN { m = b * 8 / 1000000; if (m >= 1000) printf "%.2f Gbps", m / 1000; else printf "%.1f Mbps", m }')
+	ul=$(awk -v b="$ul" 'BEGIN { m = b * 8 / 1000000; if (m >= 1000) printf "%.2f Gbps", m / 1000; else printf "%.1f Mbps", m }')
+	printf "  %-9s %-29s %12s %12s %9s\n" "$1" "${sponsor:0:17}, ${city:0:9}" "$dl" "$ul" "$(awk -v l="$lat" 'BEGIN { printf "%.1f ms", l }')"
+	[[ -n $JSON ]] && JSON_RESULT+='{"region":"'$1'","server":"'${sponsor//\"/}', '${city//\"/}'","down":"'$dl'","up":"'$ul'","latency":"'$lat'"},'
+}
+
+# if the skip speedtest flag was set, skip, otherwise test against random speedtest.net servers
+if [[ -z "$SKIP_SPEEDTEST" && -n "$IPV4_CHECK" ]]; then
+	[[ -n $LOCAL_CURL ]] && DL_CMD="curl -s" || DL_CMD="wget -qO-"
+	ST_ARCH=""
+	case "$ARCH" in x64) ST_ARCH="x86_64" ;; aarch64) ST_ARCH="aarch64" ;; x86) ST_ARCH="i386" ;; arm) ST_ARCH="armhf" ;; esac
+	SPEEDTEST_BIN=""
+	if command -v speedtest >/dev/null 2>&1 && speedtest --version 2>/dev/null | grep -qi ookla; then
+		SPEEDTEST_BIN=$(command -v speedtest)
+	elif [[ -n $ST_ARCH ]]; then
+		mkdir -p "$BOXBENCH_PATH/speedtest"
+		$DL_CMD "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-$ST_ARCH.tgz" 2>/dev/null | tar xz -C "$BOXBENCH_PATH/speedtest" speedtest 2>/dev/null
+		[[ -x "$BOXBENCH_PATH/speedtest/speedtest" ]] && SPEEDTEST_BIN="$BOXBENCH_PATH/speedtest/speedtest"
+	fi
+	if [[ -n "$SPEEDTEST_BIN" ]]; then
+		hd "speedtest.net"
+		printf "  ${C_D}%-9s %-29s %12s %12s %9s${C_R}\n" "region" "server" "download" "upload" "ping"
+		[[ -n $JSON ]] && JSON_RESULT+=',"speedtest":['
+		ST_EU=("Germany|DE" "Netherlands|NL" "United Kingdom|GB" "France|FR")
+		ST_AF=("South Africa|ZA" "Kenya|KE" "Nigeria|NG" "Egypt|EG")
+		ST_EU_PICK=${ST_EU[$((RANDOM % ${#ST_EU[@]}))]}
+		ST_AF_PICK=${ST_AF[$((RANDOM % ${#ST_AF[@]}))]}
+		for ST_ITEM in "Indonesia|Indonesia|ID" "Singapore|Singapore|SG" "USA|United States|US" "Europe|${ST_EU_PICK%%|*}|${ST_EU_PICK##*|}" "Africa|${ST_AF_PICK%%|*}|${ST_AF_PICK##*|}"; do
+			ST_LABEL=${ST_ITEM%%|*}; ST_REST=${ST_ITEM#*|}
+			ST_SRV=$(speedtest_pick "${ST_REST%%|*}" "${ST_REST##*|}")
+			if [[ -z "$ST_SRV" ]]; then
+				printf "  %-9s %-29s %12s %12s %9s\n" "$ST_LABEL" "no server" "-" "-" "-"
+			else
+				speedtest_run "$ST_LABEL" "$ST_SRV"
+			fi
+		done
+		[[ -n $JSON ]] && JSON_RESULT=${JSON_RESULT::${#JSON_RESULT}-1} && JSON_RESULT+=']'
 	fi
 fi
 

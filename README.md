@@ -20,6 +20,10 @@ boxbench 1.0  boxbench.co
   block          read        write     iops r     iops w
   4k        412 MB/s     398 MB/s       103k       99k
 
+# speedtest.net
+  region    server                          download       upload      ping
+  Singapore Hostinger, Singapore            430.0 Mbps    96.0 Mbps   14.7 ms
+
 # iperf3 ipv4
   provider    location                          send         recv      ping
   Clouvider   London, UK (10G)              1.61 Gbps    2.39 Gbps   165 ms
@@ -44,6 +48,7 @@ Sample values for illustration. boxbench is a fork of [yet-another-bench-script]
 | System | CPU, cores, AES-NI, VM-x, RAM, swap, disk, distro, kernel, virtualization, IPv4/IPv6, ISP and ASN |
 | Disk | fio random read/write 50/50 at 4k, 64k, 512k and 1m. Speed and IOPS |
 | Network | iperf3 send and receive, ping, IPv4 and IPv6, against public servers |
+| Speedtest | speedtest.net download, upload and ping to one random server each in Indonesia, Singapore, USA, Europe and Africa |
 | CPU score | Geekbench 6 single-core and multi-core. Versions 4, 5 and 7 are optional |
 
 If `fio` or `iperf3` is installed, the local copy is used. Otherwise a static binary is downloaded.
@@ -63,6 +68,7 @@ curl -sL boxbench.co/run | bash -s -- -r
 | `-f` `-d` | skip disk test |
 | `-g` | skip Geekbench |
 | `-n` | skip network info lookup |
+| `-t` | skip speedtest.net |
 | `-b` | prefer downloaded binaries over local fio/iperf3 |
 | `-4` `-5` `-6` `-7` `-9` | choose Geekbench version (`-9` runs 4 and 5) |
 | `-p <list>` | custom iperf3 server list |

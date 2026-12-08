@@ -41,7 +41,7 @@ footer a{color:#888}
 </header>
 
 <h1>Server benchmark</h1>
-<div class="spec">CPU, disk, network and Geekbench in one run. When it finishes you get a link to a result page, kept for 24 hours. Fork of yet-another-bench-script.</div>
+<div class="spec">CPU, disk, iperf3, speedtest.net and Geekbench in one run. When it finishes you get a link to a result page, kept for 24 hours. Fork of yet-another-bench-script.</div>
 
 <pre>curl -sL boxbench.co/run | bash</pre>
 <div class="hint">Linux x86_64 / aarch64, needs curl or wget, no root. Takes 8 to 15 minutes. Add <code>--no-share</code> to skip the upload.</div>
@@ -53,6 +53,7 @@ footer a{color:#888}
 <tr><td>-i</td><td>skip iperf3</td></tr>
 <tr><td>-f</td><td>skip disk test</td></tr>
 <tr><td>-g</td><td>skip Geekbench</td></tr>
+<tr><td>-t</td><td>skip speedtest.net</td></tr>
 </table>
 <table class="opt">
 <tr><td>-j</td><td>print JSON at the end</td></tr>
@@ -78,6 +79,11 @@ footer a{color:#888}
 <tr><td>512k</td><td>2.88 GB/s</td><td>2.71 GB/s</td><td>5.6k</td></tr>
 <tr><td>1m</td><td>3.21 GB/s</td><td>2.98 GB/s</td><td>3.1k</td></tr></table></div>
 </div>
+<table style="margin-top:18px">
+<tr><th>speedtest</th><th>server</th><th>down</th><th>up</th></tr>
+<tr><td>Indonesia</td><td>Jakarta</td><td>912 Mbps</td><td>655 Mbps</td></tr>
+<tr><td>Singapore</td><td>Singapore</td><td>840 Mbps</td><td>701 Mbps</td></tr>
+<tr><td>Africa</td><td>Johannesburg</td><td>188 Mbps</td><td>96 Mbps</td></tr></table>
 <table style="margin-top:18px">
 <tr><th>iperf3</th><th>location</th><th>send</th><th>recv</th></tr>
 <tr><td>Clouvider</td><td>London, UK</td><td>1,610 Mbps</td><td>2,390 Mbps</td></tr>
