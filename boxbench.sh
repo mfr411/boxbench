@@ -641,10 +641,14 @@ elif [ -z "$SKIP_FIO" ]; then
         # Get the 'Avail' space directly for the detected path and explicitly for ZFS type
         # The 'Avail' column is the 5th field in `df -Th` output (-T adds a Type column, shifting fields right)
         # Example: '7.3T', '104G', '17G'
-        avail_space_with_unit=$(df -Th | grep -w "$long" | awk '$2 == "zfs" {print $5; exit}')
+        fs_type=$(df -PTh 2>/dev/null | awk -v p="$long" '$NF == p {print $2; exit}')
+        avail_space_with_unit=$(df -PTh 2>/dev/null | awk -v p="$long" '$NF == p && $2 == "zfs" {print $5; exit}')
 
+        # Not a ZFS mount: nothing to check, stay silent
+        if [[ "$fs_type" != "zfs" ]]; then
+            :
         # If a valid free space value was extracted
-        if [[ -n "$avail_space_with_unit" ]]; then
+        elif [[ -n "$avail_space_with_unit" ]]; then
             # Use awk to parse the numeric part and unit, then convert to Gigabytes (integer)
             # This handles units like T, G, M, K, or empty (assumed bytes) and rounds to nearest integer
             free_space_gb_int=$(echo "$avail_space_with_unit" | awk '
